@@ -49,7 +49,7 @@ async function run(){
  check('invalid import preserves data',(await saved()).finance.entries[0].amount===5000);
  await page.locator('#import').setInputFiles({name:'invalid-schema.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:2,profile:{},days:[],finance:{entries:[]},learning:[]}))});await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Не удалось импортировать'));check('invalid schema preserves data',(await saved()).finance.entries[0].amount===5000);
  exported.profile.name='Imported';await page.locator('#import').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mfpi.v2')).profile.name==='Imported');check('valid JSON import',true);
- await page.locator('[data-nav=today]').click();
+ await page.locator('[data-nav=money]').click();await page.evaluate(()=>{for(let i=0;i<21;i++)S.finance.entries.push({id:'search-'+i,text:i===0?'Unique sample':'Other sample '+i,kind:'income',status:'actual',amount:10,date:addDays(key(),-i-1)});save(true);render()});await visible('#money-search');await page.locator('#money-search').fill('Unique sample');check('search hides nonmatching date groups',await page.locator('.money-day:visible').count()===1&&await page.locator('.money-record:visible').count()===1);await page.locator('#money-search').fill('');check('clearing search restores groups',await page.locator('.money-day:visible').count()===22);await page.locator('[data-nav=today]').click();
  check('no uncaught JS errors',errors.length===0);await context.close();
  }finally{await browser.close()}
 }
