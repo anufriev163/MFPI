@@ -44,7 +44,7 @@ async function run(){
  check('period headings without date captions',await page.locator('.simple-section-head small').count()===0&&(await page.locator('.simple-section-head h2').allTextContents()).join('|')==='На неделю|На месяц');
  await page.locator('#period-month-form input[name=text]').fill('Monthly steps');await page.locator('#period-month-form button').click();
  for(const [section,label] of [[0,'Weekly step'],[1,'Monthly step']]){const goal=page.locator('.simple-period').nth(section);await goal.locator('[data-action=period-steps-toggle]').click();await goal.locator('.inline-step-form input[name=text]').fill(label);await goal.locator('.inline-step-form button').click();await goal.locator('.period-step').waitFor({state:'visible'});await goal.locator('.period-step .task-toggle').click();check(label+' independently completed',await goal.locator('.period-step.completed-task').count()===1);await goal.locator('[data-action=period-steps-toggle]').click();check(label+' collapsed',await goal.locator('.period-step').count()===0);await goal.locator('[data-action=period-steps-toggle]').click();check(label+' expanded without data loss',await goal.locator('.period-step.completed-task').count()===1)}
- await page.reload();await visible('#period-week-form');check('nested steps survive reload in both periods',await page.locator('#view .period-step.completed-task').count()===2);
+ await page.reload();await page.locator('#additional-goals summary').first().click();await visible('#period-week-form');check('nested steps survive reload in both periods',await page.locator('#view .period-step.completed-task').count()===2);
  await page.locator('#view .period-step .task-edit').last().click();await page.locator('#period-edit-form input[name=text]').fill('Edited step');await page.locator('#period-edit-form button').click();check('step editable',await page.locator('#view .period-step .task-edit').last().innerText()==='Edited step');await page.locator('#view .period-step .task-edit').last().click();await page.locator('[data-action=period-delete]').click();check('step deletion leaves parent and other period',await page.locator('#view .period-step').count()===1&&await page.locator('#view .period-parent').count()===2);
  await page.locator('[data-nav=thoughts]').click();await visible('#free-note');check('thoughts independent of dates and saved through navigation',await page.locator('#free-note').inputValue()==='Plans and notes'&&(await saved()).freeNote==='Plans and notes'&&await page.locator('[data-nav=money],#finance-form').count()===0);
  await page.locator('[data-nav=today]').click();await visible('#day-add-form');
@@ -59,13 +59,13 @@ async function run(){
  const ap=await adaptiveContext.newPage(),adaptiveErrors=[];ap.on('pageerror',e=>adaptiveErrors.push(String(e)));ap.on('dialog',d=>d.accept());
  await ap.goto(base);await ap.locator('#adaptive-dialog').waitFor({state:'visible'});
  await ap.locator('[data-adaptive-mode=B]').click();
- await ap.locator('.task-edit').filter({hasText:'ELYCE:'}).waitFor();check('reduced mode includes agency and editing',await ap.locator('.task-edit').filter({hasText:'Монтаж:'}).count()===1);
+ await ap.locator('.task-edit').filter({hasText:'ELYCE:'}).waitFor();check('reduced mode includes agency and editing',await ap.locator('.task-edit').filter({hasText:'Монтаж'}).count()===1);
  const first=ap.locator('.task').filter({hasText:'ELYCE:'});await first.locator('.task-toggle').click();
- const family=ap.locator('.task-edit').filter({hasText:'Семья:'});await family.click();await ap.locator('[data-action=delete-task]').click();
+ const family=ap.locator('.task-edit').filter({hasText:'Семья'});await family.click();await ap.locator('[data-action=delete-task]').click();
  await ap.locator('#adaptive-change').click();await ap.locator('[data-adaptive-mode=D]').click();
  check('rest preserves completed tasks and no untouched auto tasks',await ap.locator('.task-edit').count()===1&&await ap.locator('.completed-task').count()===1);
  await ap.locator('#adaptive-change').click();await ap.locator('[data-adaptive-mode=A]').click();
- check('deleted task not restored by changing mode',await ap.locator('.task-edit').filter({hasText:'Семья:'}).count()===0&&await ap.locator('.completed-task').count()===1);
+ check('deleted task not restored by changing mode',await ap.locator('.task-edit').filter({hasText:'Семья'}).count()===0&&await ap.locator('.completed-task').count()===1);
  await ap.reload();await ap.locator('#adaptive-change').waitFor();check('morning modal only once per day',await ap.locator('#adaptive-dialog[open]').count()===0);
  await ap.locator('[data-nav=analysis]').click();await ap.locator('summary').filter({hasText:'Фактические показатели недели'}).click();await ap.locator('[data-week-result=leads]').fill('5');
  await ap.locator('#adaptive-audit').waitFor();await ap.locator('#adaptive-good').fill('Test review');await ap.locator('#adaptive-review-save').click();
