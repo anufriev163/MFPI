@@ -7,7 +7,7 @@ const server=createServer((req,res)=>{const u=new URL(req.url,'http://localhost'
 async function run(){
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)});
  const base='http://127.0.0.1:'+server.address().port+'/mfpi-tracker/';
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,...(process.env.MFPI_CHROMIUM?{executablePath:process.env.MFPI_CHROMIUM,args:['--no-sandbox']}: {})});
  try {
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,colorScheme:'dark'});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.accept());
@@ -15,7 +15,7 @@ async function run(){
  const check=(name,value)=>{assert.ok(value,name);console.log('PASS '+name)};
  const add=async text=>{await page.locator('#day-add-form input[name=text]').fill(text);await page.locator('#day-add-form button').click()};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mfpi.v2')));
- await page.goto(base);await visible('#day-add-form');
+ await page.goto(base);await visible('#day-add-form');await visible('#adaptive-dialog');check('morning modal asks for mode',await page.locator('#adaptive-dialog').innerText().then(x=>x.includes('Доброе утро, Денис')));await page.locator('[data-adaptive-mode=D]').click();await page.locator('#adaptive-dialog').waitFor({state:'hidden'});
  check('three plain text sections',(await page.locator('#bottom-nav button').allTextContents()).join('|')==='День|Мысли|Цели'&&await page.locator('#bottom-nav svg').count()===0);
  check('no settings, undo, empty-state filler or category tabs',await page.locator('[data-nav=settings],.category-tabs').count()===0&&await page.locator('#undo').isHidden()&&!(await page.locator('#view').innerText()).includes('Нет дел'));
  check('blank initial home',await page.locator('.task').count()===0&&await page.locator('#free-note').count()===0);
@@ -55,6 +55,23 @@ async function run(){
  const second=await context.newPage();await second.goto(base);await second.locator('[data-nav=today]').click();await second.locator('#day-add-form input[name=text]').fill('Other tab task');await second.locator('#day-add-form button').click();await page.waitForFunction(()=>Object.values(S.days).some(d=>d.tasks.some(t=>t.text==='Other tab task')));check('clean tabs synchronize',await page.locator('#storage-alert').isHidden());await second.close();
  await page.setViewportSize({width:320,height:640});check('small mobile viewport does not overflow',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  check('no uncaught JS errors',errors.length===0);await context.close();
+ const adaptiveContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
+ const ap=await adaptiveContext.newPage(),adaptiveErrors=[];ap.on('pageerror',e=>adaptiveErrors.push(String(e)));ap.on('dialog',d=>d.accept());
+ await ap.goto(base);await ap.locator('#adaptive-dialog').waitFor({state:'visible'});
+ await ap.locator('[data-adaptive-mode=B]').click();
+ await ap.locator('.task-edit').filter({hasText:'ELYCE:'}).waitFor();check('reduced mode includes agency and editing',await ap.locator('.task-edit').filter({hasText:'Монтаж:'}).count()===1);
+ const first=ap.locator('.task').filter({hasText:'ELYCE:'});await first.locator('.task-toggle').click();
+ const family=ap.locator('.task-edit').filter({hasText:'Семья:'});await family.click();await ap.locator('[data-action=delete-task]').click();
+ await ap.locator('#adaptive-change').click();await ap.locator('[data-adaptive-mode=D]').click();
+ check('rest preserves completed tasks and no untouched auto tasks',await ap.locator('.task-edit').count()===1&&await ap.locator('.completed-task').count()===1);
+ await ap.locator('#adaptive-change').click();await ap.locator('[data-adaptive-mode=A]').click();
+ check('deleted task not restored by changing mode',await ap.locator('.task-edit').filter({hasText:'Семья:'}).count()===0&&await ap.locator('.completed-task').count()===1);
+ await ap.reload();await ap.locator('#adaptive-change').waitFor();check('morning modal only once per day',await ap.locator('#adaptive-dialog[open]').count()===0);
+ await ap.locator('summary').filter({hasText:'Фактические результаты дня'}).click();await ap.locator('[data-result=leads]').fill('5');await ap.locator('#adaptive-result-note').fill('Five qualified leads');await ap.locator('#adaptive-result-save').click();
+ await ap.locator('[data-nav=path]').click();await ap.locator('#adaptive-audit').waitFor();await ap.locator('#adaptive-good').fill('Test review');await ap.locator('#adaptive-review-save').click();
+ const downloadPromise=ap.waitForEvent('download');await ap.locator('#adaptive-md').click();const report=await downloadPromise;check('Markdown export downloads with correct name',report.suggestedFilename().endsWith('.md'));
+ await ap.setViewportSize({width:320,height:640});check('adaptive strategy fits small mobile viewport',await ap.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ check('adaptive workflow has no uncaught JS errors',adaptiveErrors.length===0);await adaptiveContext.close();
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
