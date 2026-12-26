@@ -1,12 +1,32 @@
-const {chromium}=require(process.env.MFPI_PLAYWRIGHT || 'playwright');
+const {chromium,webkit,devices}=require(process.env.MFPI_PLAYWRIGHT || 'playwright');
 const {createServer}=require('node:http');
 const {readFileSync}=require('node:fs');
 const {strict:assert}=require('node:assert');
 const allowed={'index.html':'text/html; charset=utf-8','sw.js':'application/javascript','manifest.webmanifest':'application/manifest+json','icon.svg':'image/svg+xml','icon-192.png':'image/png','icon-512.png':'image/png'};
 const server=createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const name=u.pathname==='/mfpi-tracker/'?'index.html':u.pathname.replace(/^\/mfpi-tracker\//,'');if(!Object.hasOwn(allowed,name)){res.writeHead(404);res.end();return}res.writeHead(200,{'Content-Type':allowed[name],'Cache-Control':'no-store'});res.end(readFileSync(name))});
+async function safariNavigation(base){
+ const browser=await webkit.launch({headless:true});
+ try {
+ const context=await browser.newContext({...devices['iPhone 13'],acceptDownloads:true});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error'&&m.text().includes('MFPI: screen render failed'))errors.push(m.text())});
+ await page.goto(base);
+ await page.locator('[data-adaptive-mode=A]').tap();
+ const checkTabs=async()=>{for(const [tab,selector] of [['thoughts','#free-note'],['path','.strategy-card'],['analysis','#adaptive-audit'],['today','#day-add-form']]){await page.locator('[data-nav='+tab+']').tap();await page.locator(selector).first().waitFor({state:'visible'});assert.equal(await page.locator('[data-nav='+tab+']').getAttribute('aria-current'),'page')}};
+ await checkTabs();
+ await page.locator('[data-nav=thoughts]').tap();await page.locator('#free-note').fill('Safari note');await page.locator('[data-nav=path]').tap();await page.locator('.strategy-card').first().waitFor({state:'visible'});
+ await page.locator('[data-override]').last().fill('Safari weekly goal');await page.locator('[data-nav=analysis]').tap();await page.locator('#adaptive-audit').waitFor({state:'visible'});
+ await page.reload();await page.locator('#adaptive-audit').waitFor({state:'visible'});
+ await page.locator('[data-nav=path]').tap();await page.locator('.strategy-card').filter({hasText:'Safari weekly goal'}).waitFor({state:'visible'});
+ await page.locator('#date').fill('2027-03-08');await page.waitForFunction(()=>date==='2027-03-08');await checkTabs();
+ await page.locator('[data-nav=thoughts]').tap();assert.equal(await page.locator('#free-note').inputValue(),'Safari note');
+ assert.deepEqual(errors,[]);console.log('PASS WebKit iPhone-size touch navigation, edits, future dates, notes and reload');
+ await context.close();
+ }finally{await browser.close()}
+}
 async function run(){
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)});
  const base='http://127.0.0.1:'+server.address().port+'/mfpi-tracker/';
+ if(process.env.MFPI_WEBKIT_ONLY){await safariNavigation(base);return}
  const browser=await chromium.launch({headless:true,...(process.env.MFPI_CHROMIUM?{executablePath:process.env.MFPI_CHROMIUM,args:['--no-sandbox']}: {})});
  try {
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,colorScheme:'dark'});

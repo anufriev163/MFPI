@@ -97,7 +97,19 @@ function runTests(html){
  miss.modes['2027-01-04']='D';check('planned rest creates no catch-up pressure',!adaptiveAction(mr,miss,'2027-01-05','A').text.includes('без удвоения нагрузки'));
  miss.modes['2027-01-04']='C';check('recovery day prompts gentle catch-up',adaptiveAction(mr,miss,'2027-01-05','A').text.includes('без удвоения нагрузки'));
  check('recovery mode does not generate agency or music',!adaptiveAction(mr,miss,'2027-01-05','C')&&!adaptiveAction(mu,miss,'2027-01-05','C'));
- return results;`);
+ // Exercise every date and stage, including user-edited goals.
+ S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date='2026-12-26';
+ const navState=adaptiveState();navState.overrides['week|'+periodKey('week',date)]='Custom weekly goal';navState.overrides['month|'+periodKey('month',date)]='Custom monthly goal';
+ check('edited week goal opens without runtime error',goalsHome().includes('Custom weekly goal'));
+ check('edited month goal opens without runtime error',goalsHome().includes('Custom monthly goal'));
+ check('weekly audit works with edited goals',adaptiveMarkdown(adaptiveReport(date)).includes('Custom weekly goal'));
+ for(const stage of ['sales','pilot','review']){
+   navState.facts.pilotStart=stage==='sales'?'':'2027-01-04';navState.facts.pilotEnd=stage==='review'?'2027-02-01':'';
+   for(let d='2027-01-04';d<='2027-06-30';d=addDays(d,1)){date=d;goalsHome();adaptiveReviewUI()}
+   check('every first-half date renders goals and analysis in '+stage,true);
+ }
+ rememberPage('analysis');check('analysis remains selected on reload',savedPage()==='analysis');
+  return results;`);
  const results=tests(doc,storage,{randomUUID:()=>String(Math.random())},{},{scrollTo(){},sessionStorage:{getItem:k=>sessionStore.get(k)??null,setItem:(k,v)=>sessionStore.set(k,v),removeItem:k=>sessionStore.delete(k)}},()=>true,class{constructor(f){this.f=f.fields}get(k){return this.f[k]??null}},listeners);
  if(html.includes('prefers-color-scheme:dark')||!html.includes('color-scheme:only light'))throw Error('Light theme regression');results.push('light theme only');if(html.indexOf('id="undo"')>html.indexOf('id="view"')||!html.includes('.undo{position:static;transform:none;'))throw Error('Undo overlay regression');results.push('undo in document flow (hidden in current UI)');
  return results;

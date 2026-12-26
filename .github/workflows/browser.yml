@@ -13,8 +13,10 @@ jobs:
       - name: Install browser test dependencies
         run: |
           npm install --prefix "$RUNNER_TEMP/mfpi-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          "$RUNNER_TEMP/mfpi-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/mfpi-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
       - name: Test real browser storage and offline mode
         run: |
           export MFPI_PLAYWRIGHT="$RUNNER_TEMP/mfpi-browser/node_modules/playwright"
           node .github/tests/browser.cjs
+
+          MFPI_WEBKIT_ONLY=1 node .github/tests/browser.cjs

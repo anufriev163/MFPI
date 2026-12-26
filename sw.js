@@ -1,4 +1,4 @@
-const CACHE='mfpi-shell-adaptive-20261226-r2';
+const CACHE='mfpi-shell-adaptive-20261226-r3';
 const BASE=new URL('./',self.location.href);
 const FILES=['index.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(FILES.map(f=>new Request(new URL(f,BASE),{cache:'reload'})));await self.skipWaiting()})()));
