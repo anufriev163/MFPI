@@ -108,6 +108,39 @@ function runTests(html){
    for(let d='2027-01-04';d<='2027-06-30';d=addDays(d,1)){date=d;goalsHome();adaptiveReviewUI()}
    check('every first-half date renders goals and analysis in '+stage,true);
  }
+ // Cross-view goal and daily plan synchronization.
+ S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date=key();const pk=periodKey('week',date),pm=periodKey('month',date);
+ const aSync=adaptiveState();adaptivePlan('A');submit('period-week-form',{period:pk,text:'Weekly result'});
+ const pg=periodList('week',pk)[0],pool=()=>day().tasks.filter(t=>aSync.ledger[t.id]?.rule==='period-focus');
+ check('new weekly goal immediately becomes daily action',pool().length===1&&pool()[0].text.includes('Weekly result'));
+ addPeriodStep('week',pk,pg.id,'Concrete step');const ps=pg.steps[0];
+ check('goal substep replaces unfinished parent action',pool().length===1&&pool()[0].text.includes('Concrete step'));
+ adaptivePlan('A',date,true);check('recalculation does not duplicate linked action',pool().length===1);
+ check('stable goal linkage persists on reload',normalize(S).adaptive.ledger[pool()[0].id].link.step===ps.id);
+ click('toggle-task',day().tasks.indexOf(pool()[0]));check('daily completion updates goal substep, not parent',ps.done&&!pg.done);
+ check('daily completion immediately reflected in audit',adaptiveMarkdown(adaptiveReport(date)).includes('[x] Concrete step'));
+ togglePeriodStep('week',pk,pg.id,ps.id);check('unchecking period substep reopens linked daily action',!pool()[0].done&&!ps.done);
+ openPeriod('week',pk,pg.id,ps.id);submit('period-edit-form',{text:'Updated concrete step'});check('editing period step updates daily action',pool()[0].text.includes('Updated concrete step'));
+ togglePeriodStep('week',pk,pg.id,ps.id);check('completion from goals updates daily action',pool()[0].done);
+ adaptivePlan('D',date,true);check('rest preserves completed linked task',pool().length===1&&pool()[0].done);
+ S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date=key();submit('period-month-form',{period:pm,text:'Monthly action'});adaptivePlan('C');check('recovery does not schedule additional goals',!day().tasks.some(t=>adaptiveState().ledger[t.id]?.rule==='period-focus'));
+ adaptivePlan('A');check('monthly goal is scheduled when week empty',day().tasks.some(t=>t.text.includes('Monthly action')));
+ check('strategy uses refreshable month and week card containers',adaptiveStrategy().includes('id="adaptive-cards-month"')&&adaptiveStrategy().includes('id="adaptive-cards-week"')&&adaptiveCardsMarkup([['Test',['Item']]]).includes('Item'));
+ const sync=adaptiveState(),dayAgency=sync.rules.find(r=>r.id==='default-3'),dayMusic=sync.rules.find(r=>r.id==='default-4');
+ sync.directions.agency={year:'Build repeatable sales',h1:'Find first retainer'};
+ check('custom year and half-year agency goals reach monthly and weekly cards', ['month','week'].every(p=>adaptiveGoalCards(sync,date,p)[0][1].some(t=>t.includes('Find first retainer'))&&adaptiveGoalCards(sync,date,p)[0][1].some(t=>t.includes('Build repeatable sales'))));
+ check('custom strategy reaches daily action',adaptiveAction(dayAgency,sync,date,'A').text.includes('Find first retainer'));
+ sync.overrides['month|'+pm]='Monthly override';
+ check('monthly override inherits in week and daily plan',adaptiveGoalCards(sync,date,'week')[0][1][0]==='Monthly override'&&adaptiveAction(dayAgency,sync,date,'A').text.includes('Monthly override'));
+ sync.overrides['week|'+pk]='Weekly override';
+ check('weekly override takes precedence without replacing monthly goal',adaptiveGoalCards(sync,date,'week')[0][1][0]==='Weekly override'&&adaptiveGoalCards(sync,date,'month')[0][1][0]==='Monthly override'&&adaptiveAction(dayAgency,sync,date,'A').text.includes('Weekly override'));
+ sync.directions.music={h1:'Practice sound design'};
+ check('music strategy reaches both plans and practice',adaptiveGoalCards(sync,date,'week').find(x=>x[0]==='Музыка')[1].some(t=>t.includes('Practice sound design'))&&adaptiveAction(dayMusic,sync,date,'A').text.includes('Practice sound design'));
+ const editRule=sync.rules.find(r=>r.id==='default-0');editRule.custom=true;editRule.text='Call Mom';adaptivePlan('A',date,true);check('custom routine text survives normalization',normalize(S).days[date].tasks.some(t=>t.text==='Call Mom'));
+ const blogRule=sync.rules.find(r=>r.id==='default-9'),modelRule=sync.rules.find(r=>r.id==='default-11'),moscowRule=sync.rules.find(r=>r.id==='default-10');
+ check('gated actions not planned before milestones',!adaptiveAction(blogRule,sync,'2027-02-06','A')&&!adaptiveAction(modelRule,sync,'2027-07-09','A')&&!adaptiveAction(moscowRule,sync,'2027-06-26','A'));
+ sync.facts.pilotStart='2027-01-04';sync.facts.pilotEnd='2027-02-01';sync.facts.capacity=true;check('blog action appears only after full pilot and capacity',!!adaptiveAction(blogRule,sync,'2027-02-06','A'));
+ check('Moscow task opens in July',!!adaptiveAction(moscowRule,sync,'2027-07-03','A'));sync.facts.moscowDecision='move';sync.facts.moscowMove='2027-07-10';check('modeling task begins after move',!!adaptiveAction(modelRule,sync,'2027-07-16','A'));
  rememberPage('analysis');check('analysis remains selected on reload',savedPage()==='analysis');
   return results;`);
  const results=tests(doc,storage,{randomUUID:()=>String(Math.random())},{},{scrollTo(){},sessionStorage:{getItem:k=>sessionStore.get(k)??null,setItem:(k,v)=>sessionStore.set(k,v),removeItem:k=>sessionStore.delete(k)}},()=>true,class{constructor(f){this.f=f.fields}get(k){return this.f[k]??null}},listeners);

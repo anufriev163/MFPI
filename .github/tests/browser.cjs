@@ -17,6 +17,11 @@ async function safariNavigation(base){
  await page.locator('[data-override]').last().fill('Safari weekly goal');await page.locator('[data-nav=analysis]').tap();await page.locator('#adaptive-audit').waitFor({state:'visible'});
  await page.reload();await page.locator('#adaptive-audit').waitFor({state:'visible'});
  await page.locator('[data-nav=path]').tap();await page.locator('.strategy-card').filter({hasText:'Safari weekly goal'}).waitFor({state:'visible'});
+ await page.locator('#additional-goals summary').tap();await page.locator('#period-week-form input[name=text]').fill('Safari linked goal');await page.locator('#period-week-form button').tap();
+ await page.locator('[data-nav=today]').tap();const linked=page.locator('.task').filter({hasText:'Личный план: Safari linked goal'});await linked.waitFor({state:'visible'});assert.equal(await linked.count(),1);await linked.locator('.task-toggle').tap();
+ await page.locator('[data-nav=path]').tap();const g=page.locator('.period-parent').filter({hasText:'Safari linked goal'});if(!await page.locator('#additional-goals').evaluate(el=>el.open))await page.locator('#additional-goals summary').tap();await g.waitFor({state:'visible'});assert.ok((await g.getAttribute('class')).includes('completed-task'));
+ await page.locator('[data-nav=analysis]').tap();await page.locator('#adaptive-good').fill('Safari synced audit');const dl=page.waitForEvent('download');await page.locator('#adaptive-md').tap();assert.ok((await dl).suggestedFilename().endsWith('.md'));
+ await page.reload();await page.locator('#adaptive-good').waitFor({state:'visible'});assert.equal(await page.locator('#adaptive-good').inputValue(),'Safari synced audit');await page.locator('[data-nav=path]').tap();await page.locator('.strategy-card').first().waitFor({state:'visible'});
  await page.locator('#date').fill('2027-03-08');await page.waitForFunction(()=>date==='2027-03-08');await checkTabs();
  await page.locator('[data-nav=thoughts]').tap();assert.equal(await page.locator('#free-note').inputValue(),'Safari note');
  assert.deepEqual(errors,[]);console.log('PASS WebKit iPhone-size touch navigation, edits, future dates, notes and reload');
