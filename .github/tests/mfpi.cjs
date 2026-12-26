@@ -87,6 +87,9 @@ function runTests(html){
  cal.facts.pilotEnd='2027-03-01';check('completed pilot changes stage',adaptiveGate(cal,'2027-03-01').agency==='review');
  check('growth outreach conditional on capacity',adaptiveAction(agencyRule,cal,'2027-04-05','A').text.includes('при свободной загрузке'));
  check('January goals retain approved monthly figures',adaptiveGoalCards(cal,'2027-01-04','month')[0][1].some(x=>x.includes('100'))&&adaptiveGoalCards(cal,'2027-01-04','month')[0][1].some(x=>x.includes('50')));
+ const decemberReport=adaptiveReport('2026-12-26'),decemberMD=adaptiveMarkdown(decemberReport);
+ check('December audit includes actual editing goal',decemberMD.includes('Разобраться с текущими клиентами')&&!decemberMD.includes('80–90 тыс.'));
+ check('Markdown has simple day count and current goals',decemberMD.includes('Выполнено дней:')&&decemberMD.includes('Цели месяца и недели')&&!decemberMD.includes('Финансы (учтённые операции)')&&!decemberMD.includes('Вехи и музыка'));
  return results;`);
  const results=tests(doc,storage,{randomUUID:()=>String(Math.random())},{},{scrollTo(){},sessionStorage:{getItem:k=>sessionStore.get(k)??null,setItem:(k,v)=>sessionStore.set(k,v),removeItem:k=>sessionStore.delete(k)}},()=>true,class{constructor(f){this.f=f.fields}get(k){return this.f[k]??null}},listeners);
  if(html.includes('prefers-color-scheme:dark')||!html.includes('color-scheme:only light'))throw Error('Light theme regression');results.push('light theme only');if(html.indexOf('id="undo"')>html.indexOf('id="view"')||!html.includes('.undo{position:static;transform:none;'))throw Error('Undo overlay regression');results.push('undo in document flow (hidden in current UI)');
