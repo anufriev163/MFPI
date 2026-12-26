@@ -70,6 +70,10 @@ async function run(){
  await ap.locator('[data-nav=analysis]').click();await ap.locator('summary').filter({hasText:'Фактические показатели недели'}).click();await ap.locator('[data-week-result=leads]').fill('5');
  await ap.locator('#adaptive-audit').waitFor();await ap.locator('#adaptive-good').fill('Test review');await ap.locator('#adaptive-review-save').click();
  const downloadPromise=ap.waitForEvent('download');await ap.locator('#adaptive-md').click();const report=await downloadPromise;check('Markdown export downloads with correct name',report.suggestedFilename().endsWith('.md'));
+ await ap.locator('[data-nav=path]').click();await ap.locator('.strategy-card').first().waitFor({state:'visible'});check('goals open after saving audit',await ap.locator('.strategy-card').count()>0);
+ await ap.reload();await ap.locator('.strategy-card').first().waitFor({state:'visible'});check('goals survive reload',await ap.locator('.strategy-card').count()>0);
+ await ap.locator('[data-nav=analysis]').click();await ap.locator('#adaptive-audit').waitFor({state:'visible'});check('audit uses completed days only', (await ap.locator('#adaptive-audit').innerText()).includes('Выполнено дней:')&&!(await ap.locator('#adaptive-audit').innerText()).includes('текущая неделя, не итог'));
+ await ap.locator('[data-nav=thoughts]').click();await ap.locator('#free-note').waitFor({state:'visible'});await ap.locator('[data-nav=today]').click();await ap.locator('#adaptive-change').waitFor({state:'visible'});check('all four tabs remain navigable',await ap.locator('#day-add-form').isVisible());
  await ap.setViewportSize({width:320,height:640});check('adaptive strategy fits small mobile viewport',await ap.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  check('adaptive workflow has no uncaught JS errors',adaptiveErrors.length===0);await adaptiveContext.close();
  }finally{await browser.close()}
