@@ -268,6 +268,7 @@ function adaptiveGate(a,k){
  return {agency:finished?'review':started?'pilot':'sales',blog:finished&&f.capacity,moscow:july&&!f.moscowDecision,model:july&&f.moscowDecision==='move'&&!!(f.moscowMove&&f.moscowMove>=adaptiveJuly&&f.moscowMove<=k)}
 }
 function adaptiveWeekFacts(a,start,end=addDays(start,6)){const totals=Object.fromEntries(Object.keys(adaptiveMetrics).map(k=>[k,0]));for(const [d,r] of Object.entries(a.results))if(d>=start&&d<=end)for(const k of Object.keys(totals))totals[k]+=r[k]||0;if(end===addDays(start,6)&&a.weeklyResults?.[start])return {...totals,...a.weeklyResults[start]};return totals}
+function adaptiveMissed(a,k,rule){const start=periodKey('week',k);for(let d=addDays(k,-1);d>=start;d=addDays(d,-1)){const mode=a.modes[d];if(mode==='D')continue;const q=Object.entries(a.ledger).find(([,v])=>v.date===d&&v.rule===rule);if(q){const [tid,v]=q,found=adaptiveFind(tid);if(v.status==='deleted'||v.protected||found?.t.done||found&&found.day!==d)continue;if(v.status==='deferred'||found&&!found.t.done)return true}else if(!mode||mode==='C')return true}return false}
 function adaptiveAction(rule,a,k,mode){
  const g=adaptiveGate(a,k),w=(new Date(k+'T12:00:00').getDay()+6)%7,week=periodKey('week',k),previous=adaptiveWeekFacts(a,addDays(week,-7),addDays(week,-1)),now=adaptiveWeekFacts(a,week,k);
  if(!rule.active||['default-6','default-9','default-10','default-11','default-12'].includes(rule.id))return null;
@@ -291,6 +292,7 @@ function adaptiveAction(rule,a,k,mode){
  case 7:t='Восстановление: закончить работу вовремя, отключить ленту и подготовиться ко сну';break;
  }
  }
+ if(!rule.custom&&k>='2027-01-04'&&k<='2027-07-01'&&(mode==='A'||mode==='B')&&adaptiveMissed(a,k,rule.id)){if(n===3)t+='; сначала проверить незакрытые обязательства, выбрать один приоритет, остаток распределить без удвоения нагрузки';if(n===4)t+='; если пропущен необходимый навык, сначала повторить его на коротком упражнении'} 
  if(!rule.custom){const short={0:'Семья',1:'Здоровье',2:'Монтаж',5:'Английский',7:'Восстановление',8:'Motion Design',12:'Отношения'};if(short[n])t=short[n];}if(mode==='B'){const caps={0:10,1:10,2:60,3:40,4:10,5:10,6:5,7:5};mins=Math.min(mins,caps[n]||20)}
  if(mode==='C')mins=Math.min(mins,n===0?5:n===1?10:5);
  return {rule:rule.id,text:t,minutes:mins,priority:rule.priority}
