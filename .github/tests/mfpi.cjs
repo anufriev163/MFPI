@@ -75,6 +75,18 @@ function runTests(html){
  check('B at minimum budget still has agency and edits',day().tasks.some(t=>adaptiveState().ledger[t.id].rule==='default-3')&&day().tasks.some(t=>adaptiveState().ledger[t.id].rule==='default-2'));
  const migrated=normalize({...fresh(),adaptive:{modes:{[adDate]:'A'},rules:[{id:'default-3',goal:'Бизнес',text:'Выполнить следующий шаг к продажам и записать результат',minutes:90,priority:2}]},days:{[adDate]:{tasks:[{id:'adaptive-'+adDate+'-default-3',text:'Legacy task · 90 мин',type:types[0],done:false}]}}});
  check('existing legacy tasks are protected on migration',migrated.adaptive.ledger['adaptive-'+adDate+'-default-3'].protected&&migrated.adaptive.rules.find(q=>q.id==='default-3').goal==='ELYCE');
+
+ S=normalize(fresh());knownRaw=rawStorage();storageConflict=false;
+ const cal=adaptiveState(),agencyRule=cal.rules.find(r=>r.id==='default-3'),musicRule=cal.rules.find(r=>r.id==='default-4');
+ check('December preparation does not start music course',adaptiveAction(musicRule,cal,'2026-12-26','A').text.includes('подготовить FL Studio'));
+ check('December preparation does not start sales calendar',adaptiveAction(agencyRule,cal,'2026-12-26','A').text.includes('подготовить портфолио'));
+ for(let i=0;i<26;i++){const monday=addDays('2027-01-04',i*7);check('music week '+(i+1)+' has six distinct practical tasks',new Set(Array.from({length:6},(_,j)=>adaptiveMusicTask(addDays(monday,j)))).size===6&&adaptiveMusicTask(monday).includes('YouTube'))}
+ for(const [m,q] of Object.entries(agencyMonthlyQuota)){const first='2027-'+m.padStart(2,'0')+'-01',sum=Array.from({length:31},(_,i)=>addDays(first,i)).filter(k=>k.slice(0,7)===first.slice(0,7)).map(agencyDailyQuota).filter(Boolean).reduce((a,b)=>a.map((v,i)=>v+b[i]),[0,0,0]);check('monthly quota '+m,sum.every((v,i)=>v===q[i]))}
+ check('sales before pilot',adaptiveGate(cal,'2027-02-01').agency==='sales');
+ cal.facts.pilotStart='2027-02-01';check('active pilot prioritizes production',adaptiveGate(cal,'2027-02-08').agency==='pilot'&&adaptiveAction(agencyRule,cal,'2027-02-08','A').text.includes('контент-план'));
+ cal.facts.pilotEnd='2027-03-01';check('completed pilot changes stage',adaptiveGate(cal,'2027-03-01').agency==='review');
+ check('growth outreach conditional on capacity',adaptiveAction(agencyRule,cal,'2027-04-05','A').text.includes('при свободной загрузке'));
+ check('January goals retain approved monthly figures',adaptiveGoalCards(cal,'2027-01-04','month')[0][1].some(x=>x.includes('100'))&&adaptiveGoalCards(cal,'2027-01-04','month')[0][1].some(x=>x.includes('50')));
  return results;`);
  const results=tests(doc,storage,{randomUUID:()=>String(Math.random())},{},{scrollTo(){},sessionStorage:{getItem:k=>sessionStore.get(k)??null,setItem:(k,v)=>sessionStore.set(k,v),removeItem:k=>sessionStore.delete(k)}},()=>true,class{constructor(f){this.f=f.fields}get(k){return this.f[k]??null}},listeners);
  if(html.includes('prefers-color-scheme:dark')||!html.includes('color-scheme:only light'))throw Error('Light theme regression');results.push('light theme only');if(html.indexOf('id="undo"')>html.indexOf('id="view"')||!html.includes('.undo{position:static;transform:none;'))throw Error('Undo overlay regression');results.push('undo in document flow (hidden in current UI)');
