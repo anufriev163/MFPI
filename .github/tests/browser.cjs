@@ -101,7 +101,7 @@ async function run(){
  await monthActionRow.locator('.task-pencil').click();await ap.locator('#edit-task-form input[name=text]').fill('Проверить AI инструмент на проекте');await ap.locator('#edit-task-form button.primary').click();await ap.reload();await ap.locator('.task-edit').filter({hasText:'Проверить AI инструмент на проекте'}).waitFor({state:'visible'});
  check('pencil edit persists after reload',await ap.locator('.task-edit').filter({hasText:'Проверить AI инструмент на проекте'}).count()===1);
 
- await ap.locator('[data-nav=analysis]').click();await ap.locator('#adaptive-audit').waitFor({state:'visible'});check('audit uses completed days only', (await ap.locator('#adaptive-audit').innerText()).includes('Выполнено дней:')&&!(await ap.locator('#adaptive-audit').innerText()).includes('текущая неделя, не итог'));
+ await ap.locator('[data-nav=analysis]').click();await ap.locator('#adaptive-audit').waitFor({state:'visible'});check('audit displays completed days out of seven', /Выполнено \d+ из 7 дней/.test(await ap.locator('#adaptive-audit').innerText())&&!(await ap.locator('#adaptive-audit').innerText()).includes('текущая неделя, не итог'));
  await ap.locator('[data-nav=thoughts]').click();await ap.locator('#free-note').waitFor({state:'visible'});await ap.locator('[data-nav=today]').click();await ap.locator('#adaptive-change').waitFor({state:'visible'});check('all four tabs remain navigable',await ap.locator('#day-add-form').isVisible());
  await ap.setViewportSize({width:320,height:640});check('adaptive strategy fits small mobile viewport',await ap.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  check('adaptive workflow has no uncaught JS errors',adaptiveErrors.length===0);await adaptiveContext.close();
@@ -114,7 +114,7 @@ async function run(){
  }
  await dp.locator('#adaptive-change').click();await dp.locator('[data-adaptive-mode=D]').click();
  await dp.locator('[data-nav=analysis]').click();
- check('desktop rest is not completed work', (await dp.locator('#adaptive-audit').innerText()).includes('Выполнено дней: 0 из 0'));
+ check('desktop rest is not completed work', (await dp.locator('#adaptive-audit').innerText()).includes('Выполнено 0 из 7 дней'));
  check('desktop no uncaught JS errors',desktopErrors.length===0);await desktop.close();
 
  }finally{await browser.close()}
