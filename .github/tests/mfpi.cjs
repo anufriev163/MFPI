@@ -126,6 +126,23 @@ function runTests(html){
  S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date=key();submit('period-month-form',{period:pm,text:'Monthly action'});adaptivePlan('C');check('recovery does not schedule additional goals',!day().tasks.some(t=>adaptiveState().ledger[t.id]?.rule==='period-focus'));
  adaptivePlan('A');check('monthly goal is scheduled when week empty',day().tasks.some(t=>t.text.includes('Monthly action')));
  check('strategy uses refreshable month and week card containers',adaptiveStrategy().includes('id="adaptive-cards-month"')&&adaptiveStrategy().includes('id="adaptive-cards-week"')&&adaptiveCardsMarkup([['Test',['Item']]]).includes('Item'));
+ // Month-to-week-to-day milestone regression (including dates with a partial week).
+ const customMonth=periodList('month',pm)[0],customDay=day().tasks.find(t=>t.text.includes('Monthly action'));
+ const customLink=adaptiveState().ledger[customDay.id].link;
+ check('month goal receives stable dated milestones',customMonth.autoSteps.length>0&&customLink.step.startsWith('auto-'));
+ check('current week shows the concrete month milestone',adaptiveGoalCards(adaptiveState(),date,'week').some(([n,items])=>n==='Дополнительные цели'&&items.some(t=>customDay.text.includes(t))));
+ click('toggle-task',day().tasks.indexOf(customDay));check('monthly milestone completion is saved',normalize(S).periodGoals.month[pm][0].autoSteps.find(t=>t.id===customLink.step).done);
+ check('completed month action stays on rest day',adaptivePlan('D',date,true)&&day().tasks.some(t=>t.id===customDay.id&&t.done));
+ const futureGoal={id:'futureGoal-month',text:'Изучить новый навык',done:false,steps:[]};
+ S.periodGoals.month['2027-01']=[futureGoal];monthMilestones(futureGoal,'2027-01','2027-01-04');
+ check('month plan has dated milestones across each remaining week',futureGoal.autoSteps.map(t=>t.week).join(',')==='2027-01-04,2027-01-11,2027-01-18,2027-01-25');
+ check('learning milestone is concrete',monthAction(futureGoal,futureGoal.autoSteps[0]).includes('учебный пример'));
+ check('month goal cascades into January week',adaptiveGoalCards(adaptiveState(),'2027-01-18','week').some(([n,items])=>n==='Дополнительные цели'&&items.some(t=>t.includes('Изучить новый навык'))));
+ check('future monthly goal absent in unrelated month',!adaptiveGoalCards(adaptiveState(),'2027-02-08','week').some(([n,items])=>n==='Дополнительные цели'&&items.some(t=>t.includes('Изучить новый навык'))));
+ check('optional AI not on rest or shortened mode',!adaptiveAction(adaptiveState().rules.find(t=>t.id==='default-13'),adaptiveState(),'2027-01-06','B')&&!adaptiveAction(adaptiveState().rules.find(t=>t.id==='default-13'),adaptiveState(),'2027-01-06','D'));
+ check('optional AI only on resource-friendly full day',adaptiveAction(adaptiveState().rules.find(t=>t.id==='default-13'),adaptiveState(),'2027-01-06','A').text.includes('по желанию'));
+ check('daily rules hidden and pencil is accessible',!adaptiveStrategy().includes('Ежедневные действия')&&simpleTaskRow({text:'Test',done:false},0).includes('task-pencil'));
+ check('January prep and monthly equipment milestones differ',adaptiveGoalCards(adaptiveState(),'2026-12-27','month')[0][1].join('')!==adaptiveGoalCards(adaptiveState(),'2026-12-27','week')[0][1].join('')&&adaptiveGoalCards(adaptiveState(),'2027-01-04','month')[0][1].join('').includes('во второй половине января'));
  const sync=adaptiveState(),dayAgency=sync.rules.find(r=>r.id==='default-3'),dayMusic=sync.rules.find(r=>r.id==='default-4');
  sync.directions.agency={year:'Build repeatable sales',h1:'Find first retainer'};
  check('custom year and half-year agency goals reach monthly and weekly cards', ['month','week'].every(p=>adaptiveGoalCards(sync,date,p)[0][1].some(t=>t.includes('Find first retainer'))&&adaptiveGoalCards(sync,date,p)[0][1].some(t=>t.includes('Build repeatable sales'))));
