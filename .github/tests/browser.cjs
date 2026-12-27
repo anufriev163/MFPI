@@ -101,6 +101,18 @@ async function run(){
  await ap.locator('[data-nav=thoughts]').click();await ap.locator('#free-note').waitFor({state:'visible'});await ap.locator('[data-nav=today]').click();await ap.locator('#adaptive-change').waitFor({state:'visible'});check('all four tabs remain navigable',await ap.locator('#day-add-form').isVisible());
  await ap.setViewportSize({width:320,height:640});check('adaptive strategy fits small mobile viewport',await ap.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  check('adaptive workflow has no uncaught JS errors',adaptiveErrors.length===0);await adaptiveContext.close();
+ const desktop=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+ const dp=await desktop.newPage(),desktopErrors=[];dp.on('pageerror',e=>desktopErrors.push(String(e)));
+ await dp.goto(base);await dp.locator('[data-adaptive-mode=A]').click();
+ for(const [tab,selector] of [['thoughts','#free-note'],['path','.strategy-card'],['analysis','#adaptive-audit'],['today','#day-add-form']]){
+   await dp.locator('[data-nav='+tab+']').click();await dp.locator(selector).first().waitFor({state:'visible'});
+   check('desktop '+tab+' navigation and layout',await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await dp.locator('#adaptive-change').click();await dp.locator('[data-adaptive-mode=D]').click();
+ await dp.locator('[data-nav=analysis]').click();
+ check('desktop rest is not completed work', (await dp.locator('#adaptive-audit').innerText()).includes('Выполнено дней: 0 из 0'));
+ check('desktop no uncaught JS errors',desktopErrors.length===0);await desktop.close();
+
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

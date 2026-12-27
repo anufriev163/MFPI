@@ -34,7 +34,7 @@ function runTests(html){
  // Adaptive planner regression tests (legacy data and explicit outcomes).
  S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date=key();clearAllDrafts();
  const ad=adaptiveState(),adDate=key();
- check('new strategy contains ten directions',adaptiveDirections.length===10);
+ check('strategy preserves ten directions and adds optional sales/AI',adaptiveDirections.length===11);
  check('initial gates keep blog, modeling and Moscow closed',!adaptiveGate(ad,'2027-01-01').blog&&!adaptiveGate(ad,'2027-01-01').model&&!adaptiveGate(ad,'2027-01-01').moscow);
  check('B plan creates tasks',adaptivePlan('B'));
  const adaptiveRule=n=>dayFor(adDate).tasks.find(t=>ad.ledger[t.id]?.rule==='default-'+n);
@@ -62,7 +62,7 @@ function runTests(html){
  ad.facts.pilotStart='2027-01-01';ad.facts.pilotEnd='2027-01-15';ad.facts.capacity=true;
  check('early pilot completion cannot unlock blog',!adaptiveGate(ad,'2027-02-01').blog);
  ad.facts.pilotEnd='2027-02-01';ad.facts.capacity=false;
- check('full month without capacity cannot unlock blog',!adaptiveGate(ad,'2027-02-01').blog);
+ check('full month permits blog discussion without automatic tasks',adaptiveGate(ad,'2027-02-01').blog);
  ad.facts.capacity=true;check('full pilot and capacity unlock blog only at completion',!adaptiveGate(ad,'2027-01-31').blog&&adaptiveGate(ad,'2027-02-01').blog);
  check('pilot stage changes action scope',adaptiveAction(ad.rules.find(q=>q.id==='default-3'),ad,'2027-01-11','A').text.includes('контент-план'));
  check('July opens Moscow decision only',adaptiveGate(ad,'2027-07-01').moscow&&!adaptiveGate(ad,'2027-07-01').model);
@@ -81,7 +81,7 @@ function runTests(html){
  check('December preparation does not start music course',adaptiveAction(musicRule,cal,'2026-12-26','A').text.includes('подготовить FL Studio'));
  check('December preparation does not start sales calendar',adaptiveAction(agencyRule,cal,'2026-12-26','A').text.includes('подготовить портфолио'));
  for(let i=0;i<26;i++){const monday=addDays('2027-01-04',i*7);check('music week '+(i+1)+' has six distinct practical tasks',new Set(Array.from({length:6},(_,j)=>adaptiveMusicTask(addDays(monday,j)))).size===6&&adaptiveMusicTask(monday).includes('YouTube'))}
- for(const [m,q] of Object.entries(agencyMonthlyQuota)){const first='2027-'+m.padStart(2,'0')+'-01',sum=Array.from({length:31},(_,i)=>addDays(first,i)).filter(k=>k.slice(0,7)===first.slice(0,7)).map(agencyDailyQuota).filter(Boolean).reduce((a,b)=>a.map((v,i)=>v+b[i]),[0,0,0]);check('monthly quota '+m,sum.every((v,i)=>v===q[i]))}
+ for(const [m,q] of Object.entries(agencyMonthlyQuota)){const first='2027-'+m.padStart(2,'0')+'-01',sum=Array.from({length:31},(_,i)=>addDays(first,i)).filter(k=>k.slice(0,7)===first.slice(0,7)).map(k=>agencyDailyQuota(k)).filter(Boolean).reduce((a,b)=>a.map((v,i)=>v+b[i]),[0,0,0]);check('monthly quota '+m,sum.every((v,i)=>v===q[i]))}
  check('sales before pilot',adaptiveGate(cal,'2027-02-01').agency==='sales');
  cal.facts.pilotStart='2027-02-01';check('active pilot prioritizes production',adaptiveGate(cal,'2027-02-08').agency==='pilot'&&adaptiveAction(agencyRule,cal,'2027-02-08','A').text.includes('контент-план'));
  cal.facts.pilotEnd='2027-03-01';check('completed pilot changes stage',adaptiveGate(cal,'2027-03-01').agency==='review');
@@ -105,7 +105,7 @@ function runTests(html){
  check('weekly audit works with edited goals',adaptiveMarkdown(adaptiveReport(date)).includes('Custom weekly goal'));
  for(const stage of ['sales','pilot','review']){
    navState.facts.pilotStart=stage==='sales'?'':'2027-01-04';navState.facts.pilotEnd=stage==='review'?'2027-02-01':'';
-   for(let d='2027-01-04';d<='2027-06-30';d=addDays(d,1)){date=d;goalsHome();adaptiveReviewUI()}
+   for(let d='2027-01-04';d<='2027-07-04';d=addDays(d,1)){date=d;goalsHome();adaptiveReviewUI()}
    check('every first-half date renders goals and analysis in '+stage,true);
  }
  // Cross-view goal and daily plan synchronization.
@@ -139,8 +139,48 @@ function runTests(html){
  const editRule=sync.rules.find(r=>r.id==='default-0');editRule.custom=true;editRule.text='Call Mom';adaptivePlan('A',date,true);check('custom routine text survives normalization',normalize(S).days[date].tasks.some(t=>t.text==='Call Mom'));
  const blogRule=sync.rules.find(r=>r.id==='default-9'),modelRule=sync.rules.find(r=>r.id==='default-11'),moscowRule=sync.rules.find(r=>r.id==='default-10');
  check('gated actions not planned before milestones',!adaptiveAction(blogRule,sync,'2027-02-06','A')&&!adaptiveAction(modelRule,sync,'2027-07-09','A')&&!adaptiveAction(moscowRule,sync,'2027-06-26','A'));
- sync.facts.pilotStart='2027-01-04';sync.facts.pilotEnd='2027-02-01';sync.facts.capacity=true;check('blog action appears only after full pilot and capacity',!!adaptiveAction(blogRule,sync,'2027-02-06','A'));
- check('Moscow task opens in July',!!adaptiveAction(moscowRule,sync,'2027-07-03','A'));sync.facts.moscowDecision='move';sync.facts.moscowMove='2027-07-10';check('modeling task begins after move',!!adaptiveAction(modelRule,sync,'2027-07-16','A'));
+ sync.facts.pilotStart='2027-01-04';sync.facts.pilotEnd='2027-02-01';sync.facts.capacity=true;check('full cycle permits discussion but never auto-schedules blog',!adaptiveAction(blogRule,sync,'2027-02-06','A'));
+ check('Moscow decision is not an automatic task',!adaptiveAction(moscowRule,sync,'2027-07-03','A'));sync.facts.moscowDecision='move';sync.facts.moscowMove='2027-07-10';check('actual move enables discussion but not automatic modeling',!adaptiveAction(modelRule,sync,'2027-07-16','A'));
+ // Final strategy contract: every day and week, including transition weeks and July checkpoint.
+ S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date=key();
+ const aligned=adaptiveState(), arule=aligned.rules.find(r=>r.id==='default-3'), mus=aligned.rules.find(r=>r.id==='default-4');
+ check('approved quotas exact',JSON.stringify(Object.values(agencyMonthlyQuota))===JSON.stringify([[100,50,5],[100,75,8],[50,30,3],[75,50,5],[100,75,5],[50,30,3]]));
+ check('March fallback exact',JSON.stringify(agencyMonthQuota(aligned,'2027-03'))==='[100,100,10]'&&agencyCards(aligned,'2027-03-08',true).join(' ').includes('три подхода'));
+ check('normal March for early pilot',JSON.stringify(agencyMonthQuota({facts:{pilotStart:'2027-02-15'}},'2027-03'))==='[50,30,3]');
+ check('late pilot does not rewrite March starting scenario',JSON.stringify(agencyMonthQuota({facts:{pilotStart:'2027-03-10'}},'2027-03'))==='[100,100,10]');
+ const scenarios=[['sales','',''],['pilot','2027-01-04',''],['review','2027-01-04','2027-02-01'],['late','2027-03-10','2027-04-10']];
+ for(const [name,start,end] of scenarios){
+   aligned.facts.pilotStart=start;aligned.facts.pilotEnd=end;
+   const sums={};
+   for(let i=0;i<26;i++){
+     const monday=addDays(strategyStart,i*7), week=agencyWeekQuota(aligned,monday);
+     for(const [m,q] of Object.entries(week))sums[m]=(sums[m]||[0,0,0]).map((v,j)=>v+q[j]);
+     for(let j=0;j<7;j++){
+       const d=addDays(monday,j),g=adaptiveGate(aligned,d),a=adaptiveAction(arule,aligned,d,'A'),b=adaptiveAction(arule,aligned,d,'B'),q=agencyDailyQuota(d,aligned);
+       if(!a||!b||!adaptiveAction(mus,aligned,d,'A')||adaptiveAction(arule,aligned,d,'C')||adaptiveAction(arule,aligned,d,'D'))throw Error('mode or daily task at '+d+' '+name);
+       if(d!==adaptiveJuly&&g.agency==='sales'&&q&&(!a.text.includes('квалифицировать '+q[0]+' бизнесов')||!a.text.includes(q[1]+' персональных обращений')))throw Error('daily quota mismatch '+d);
+       if(d!==adaptiveJuly&&g.agency==='sales'&&/оформить реальный кейс|автоматизировать только/.test(a.text))throw Error('fictional case or premature automation '+d);
+       if(d!==adaptiveJuly&&g.agency==='pilot'&&q&&!a.text.includes('при свободной загрузке'))throw Error('pilot priority lost '+d);
+       if(d!==adaptiveJuly&&g.agency==='review'&&q&&!a.text.includes('при свободной загрузке'))throw Error('review capacity qualifier missing '+d);
+       const wc=adaptiveGoalCards(aligned,d,'week')[0][1].join(' ');
+       for(const [m,q] of Object.entries(week))if(!wc.includes(m+': ориентир')||!wc.includes(agencyQuotaText(q)))throw Error('weekly sum/card mismatch '+d+' '+m);
+       if(adaptiveGoalCards(aligned,d,'week').some(([t])=>['Блог','Москва','Моделинг'].includes(t)))throw Error('deferred cards visible '+d);
+     }
+     check('semantic week '+(i+1)+' scenario '+name,true);
+   }
+   for(const [m,q] of Object.entries(sums))check('weekly allocation sums to '+m+' '+name,JSON.stringify(q)===JSON.stringify(agencyMonthQuota(aligned,m)));
+ }
+ check('July checkpoint independent of week end',adaptiveWeekIndex('2027-07-01')===25&&halfYearWeek('2027-07-04')&&!halfYearWeek('2027-07-05')&&agencyAction(aligned,'2027-07-01','A').includes('1 июля')&&agencyAction(aligned,'2027-07-05','A').startsWith('ELYCE:'));
+ check('cross-month week partitions quota',Object.keys(agencyWeekQuota(aligned,'2027-03-29')).join(',')==='2027-03,2027-04'&&Object.keys(agencyWeekQuota(aligned,'2027-05-31')).join(',')==='2027-05,2027-06');
+ check('music stages use Monday month and retain June finishing week',adaptiveMusicCurriculum[12][0].includes('Саунд-дизайн')&&adaptiveMusicCurriculum[16][0].includes('аранжировки')&&adaptiveMusicCurriculum[17][0].includes('Частотный')&&adaptiveMusicCurriculum[25][0].includes('Финальный')&&adaptiveMusicTask('2027-07-05').includes('собственный проект'));
+ check('creative skills integrated into same course',/своего трека/.test(musicDailyLessons[13][1])&&/флоу/.test(musicDailyLessons[22][3])&&/вокальной подачи/.test(musicDailyLessons[23][2])&&/голос/.test(musicDailyLessons[24][1]));
+ check('no separate finance, deferred blocks or sales/AI obligations',!adaptiveAction(aligned.rules.find(r=>r.id==='default-6'),aligned,'2027-01-04','A')&&!adaptiveStrategy().includes('data-fact="capacity"')&&!adaptiveStrategy().includes('data-fact="moscowDecision"'));
+ adaptivePlan('D');const rest=adaptiveReport(date).summary;
+ check('rest neither achieved workday nor failed workday',rest.completedDays===0&&rest.plannedWorkDays===0&&rest.restDays===1&&rest.pending===0);
+ aligned.results['2027-03-02']={outreach:7};aligned.weeklyResults['2027-03-01']={outreach:10};aligned.weeklyResults['2027-03-29']={outreach:20};aligned.results['2027-03-15']={outreach:3};
+ const monthlyEvidence=adaptiveMonthEvidence(aligned,'2027-03-15');
+ check('monthly facts do not duplicate daily and weekly or invent boundary split',monthlyEvidence.totals.outreach===13&&monthlyEvidence.boundary.includes('2027-03-29'));
+ check('rollover migration preserves existing weekly evidence and pilot facts',normalize(S).adaptive.weeklyResults['2027-03-01'].outreach===10&&normalize(S).adaptive.facts.pilotStart==='2027-03-10');
  rememberPage('analysis');check('analysis remains selected on reload',savedPage()==='analysis');
   return results;`);
  const results=tests(doc,storage,{randomUUID:()=>String(Math.random())},{},{scrollTo(){},sessionStorage:{getItem:k=>sessionStore.get(k)??null,setItem:(k,v)=>sessionStore.set(k,v),removeItem:k=>sessionStore.delete(k)}},()=>true,class{constructor(f){this.f=f.fields}get(k){return this.f[k]??null}},listeners);
