@@ -14,9 +14,9 @@ async function safariNavigation(base){
  const checkTabs=async()=>{for(const [tab,selector] of [['thoughts','#free-note'],['path','.strategy-card'],['analysis','#adaptive-audit'],['today','#day-add-form']]){await page.locator('[data-nav='+tab+']').tap();await page.locator(selector).first().waitFor({state:'visible'});assert.equal(await page.locator('[data-nav='+tab+']').getAttribute('aria-current'),'page')}};
  await checkTabs();
  await page.locator('[data-nav=thoughts]').tap();await page.locator('#free-note').fill('Safari note');await page.locator('[data-nav=path]').tap();await page.locator('.strategy-card').first().waitFor({state:'visible'});
- await page.locator('[data-override]').last().fill('Safari weekly goal');await page.locator('[data-nav=analysis]').tap();await page.locator('#adaptive-audit').waitFor({state:'visible'});
+ assert.equal(await page.locator('[data-override]').count(),0);await page.locator('[data-nav=analysis]').tap();await page.locator('#adaptive-audit').waitFor({state:'visible'});
  await page.reload();await page.locator('#adaptive-audit').waitFor({state:'visible'});
- await page.locator('[data-nav=path]').tap();await page.locator('.strategy-card').filter({hasText:'Safari weekly goal'}).waitFor({state:'visible'});
+ await page.locator('[data-nav=path]').tap();await page.locator('#adaptive-cards-week .strategy-card').first().waitFor({state:'visible'});assert.equal(await page.locator('[data-override]').count(),0);
  await page.locator('#additional-goals summary').tap();await page.locator('#period-week-form input[name=text]').fill('Safari linked goal');await page.locator('#period-week-form button').tap();
  await page.locator('[data-nav=today]').tap();const linked=page.locator('.task').filter({hasText:'Личный план: Safari linked goal'});await linked.waitFor({state:'visible'});assert.equal(await linked.count(),1);await linked.locator('.task-toggle').tap();
  await page.locator('[data-nav=path]').tap();const g=page.locator('.period-parent').filter({hasText:'Safari linked goal'});if(!await page.locator('#additional-goals').evaluate(el=>el.open))await page.locator('#additional-goals summary').tap();await g.waitFor({state:'visible'});assert.ok((await g.getAttribute('class')).includes('completed-task'));

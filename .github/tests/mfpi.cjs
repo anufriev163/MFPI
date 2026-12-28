@@ -100,9 +100,9 @@ function runTests(html){
  // Exercise every date and stage, including user-edited goals.
  S=normalize(fresh());storageConflict=false;knownRaw=rawStorage();date='2026-12-26';
  const navState=adaptiveState();navState.overrides['week|'+periodKey('week',date)]='Custom weekly goal';navState.overrides['month|'+periodKey('month',date)]='Custom monthly goal';
- check('edited week goal opens without runtime error',goalsHome().includes('Custom weekly goal'));
- check('edited month goal opens without runtime error',goalsHome().includes('Custom monthly goal'));
- check('weekly audit works with edited goals',adaptiveMarkdown(adaptiveReport(date)).includes('Custom weekly goal'));
+ check('legacy weekly override is hidden',!goalsHome().includes('Custom weekly goal')&&!goalsHome().includes('data-override'));
+ check('legacy monthly override is hidden',!goalsHome().includes('Custom monthly goal'));
+ check('weekly audit uses approved strategy instead of legacy override',!adaptiveMarkdown(adaptiveReport(date)).includes('Custom weekly goal'));
  for(const stage of ['sales','pilot','review']){
    navState.facts.pilotStart=stage==='sales'?'':'2027-01-04';navState.facts.pilotEnd=stage==='review'?'2027-02-01':'';
    for(let d='2027-01-04';d<='2027-07-04';d=addDays(d,1)){date=d;goalsHome();adaptiveReviewUI()}
@@ -148,9 +148,10 @@ function runTests(html){
  check('custom year and half-year agency goals reach monthly and weekly cards', ['month','week'].every(p=>adaptiveGoalCards(sync,date,p)[0][1].some(t=>t.includes('Find first retainer'))&&adaptiveGoalCards(sync,date,p)[0][1].some(t=>t.includes('Build repeatable sales'))));
  check('custom strategy reaches daily action',adaptiveAction(dayAgency,sync,date,'A').text.includes('Find first retainer'));
  sync.overrides['month|'+pm]='Monthly override';
- check('monthly override inherits in week and daily plan',adaptiveGoalCards(sync,date,'week')[0][1][0]==='Monthly override'&&adaptiveAction(dayAgency,sync,date,'A').text.includes('Monthly override'));
+ check('legacy monthly override does not replace approved plan',!adaptiveGoalCards(sync,date,'week')[0][1].some(t=>t.includes('Monthly override'))&&!adaptiveAction(dayAgency,sync,date,'A').text.includes('Monthly override'));
  sync.overrides['week|'+pk]='Weekly override';
- check('weekly override takes precedence without replacing monthly goal',adaptiveGoalCards(sync,date,'week')[0][1][0]==='Weekly override'&&adaptiveGoalCards(sync,date,'month')[0][1][0]==='Monthly override'&&adaptiveAction(dayAgency,sync,date,'A').text.includes('Weekly override'));
+ check('legacy weekly override does not replace approved plan',!adaptiveGoalCards(sync,date,'week')[0][1].some(t=>t.includes('Weekly override'))&&!adaptiveGoalCards(sync,date,'month')[0][1].some(t=>t.includes('Monthly override'))&&!adaptiveAction(dayAgency,sync,date,'A').text.includes('Weekly override'));
+ check('legacy override data preserved without application',normalize(S).adaptive.overrides['month|'+pm]==='Monthly override'&&normalize(S).adaptive.overrides['week|'+pk]==='Weekly override');
  sync.directions.music={h1:'Practice sound design'};
  check('music strategy reaches both plans and practice',adaptiveGoalCards(sync,date,'week').find(x=>x[0]==='Музыка')[1].some(t=>t.includes('Practice sound design'))&&adaptiveAction(dayMusic,sync,date,'A').text.includes('Practice sound design'));
  const editRule=sync.rules.find(r=>r.id==='default-0');editRule.custom=true;editRule.text='Call Mom';adaptivePlan('A',date,true);check('custom routine text survives normalization',normalize(S).days[date].tasks.some(t=>t.text==='Call Mom'));

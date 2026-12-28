@@ -249,7 +249,7 @@ const adaptiveMusicCurriculum=[["Маршрутизация и gain staging","Н
 function adaptivePeriodLink(raw){const q=obj(raw);return ['week','month'].includes(q.kind)&&(q.kind==='week'?validDate(q.period):validMonth(q.period))&&str(q.goal,120)?{kind:q.kind,period:q.period,goal:str(q.goal,120),step:str(q.step,120)}:null}
 function adaptiveNormalize(raw,days={}){
  const x=obj(raw),old=Number(x.version)!==3;
- const a={version:3,plannerRevision:Math.floor(num(x.plannerRevision,0,2)),modes:{},rules:[],ledger:{},budget:Math.round(num(Number(x.budget)||360,120,600)),musicLevel:Math.floor(num(x.musicLevel,0,26)),musicPhase:Math.floor(num(x.musicPhase,0,2)),musicEvidence:[],reviews:{},weeklyResults:{},facts:{},results:{},directions:{},overrides:{},name:str(x.name,60)||'Денис'};
+ const a={version:3,plannerRevision:Math.floor(num(x.plannerRevision,0,3)),modes:{},rules:[],ledger:{},budget:Math.round(num(Number(x.budget)||360,120,600)),musicLevel:Math.floor(num(x.musicLevel,0,26)),musicPhase:Math.floor(num(x.musicPhase,0,2)),musicEvidence:[],reviews:{},weeklyResults:{},facts:{},results:{},directions:{},overrides:{},name:str(x.name,60)||'Денис'};
  for(const [k,v] of Object.entries(obj(x.modes)))if(validDate(k)&&Object.hasOwn(adaptiveModeNames,v))a.modes[k]=v;
  const presets=adaptiveDefaults(),seen=new Set();
  for(const r of arr(x.rules)){if(!r||typeof r.text!=='string')continue;const rid=str(r.id,100)||id();if(seen.has(rid))continue;seen.add(rid);const p=presets.find(q=>q.id===rid),index=Number(rid.slice(8)),legacy=old&&p&&r.text===adaptiveOldTexts[index];a.rules.push({id:rid,goal:legacy?p.goal:str(r.goal,100),text:legacy?p.text:str(r.text,380),minutes:Math.round(num(Number(r.minutes)||30,5,480)),priority:legacy?p.priority:Math.round(num(r.priority||3,1,5)),active:r.active!==false,custom:!p||r.custom===true||(!legacy&&r.text!==p.text)})}
@@ -275,8 +275,6 @@ function adaptiveWeekFacts(a,start,end=addDays(start,6)){const totals=Object.fro
 function adaptiveMissed(a,k,rule){const start=periodKey('week',k);for(let d=addDays(k,-1);d>=start;d=addDays(d,-1)){const mode=a.modes[d];if(mode==='D')continue;const q=Object.entries(a.ledger).find(([,v])=>v.date===d&&v.rule===rule);if(q){const [tid,v]=q,found=adaptiveFind(tid);if(v.status==='deleted'||v.protected||found?.t.done||found&&found.day!==d)continue;if(v.status==='deferred'||found&&!found.t.done)return true}else if(!mode||mode==='C')return true}return false}
 function adaptiveDirectionTargets(a,id){const base=adaptiveDirections.find(q=>q[0]===id),d=a.directions[id];if(!base||!d)return [];return [['h1',3],['year',2]].map(([p,i])=>{const v=(d[p]||'').trim();return v&&v!==base[i]?v:''}).filter(Boolean)}
 function adaptiveRuleDirection(rule){return {'default-0':'family','default-1':'health','default-2':'editing','default-3':'agency','default-4':'music','default-5':'english','default-7':'health','default-8':'editing','default-9':'blog','default-10':'moscow','default-11':'model','default-13':'additional'}[rule]}
-function adaptiveAgencyOverride(a,k,p='week'){return (p==='week'&&a.overrides['week|'+periodKey('week',k)]||a.overrides['month|'+k.slice(0,7)]||'').trim()}
-function adaptiveOverrideStep(text,w){const lines=text.split('\n').map(t=>t.trim()).filter(Boolean);return (lines[w%lines.length]||'').slice(0,315)}
 function adaptiveAction(rule,a,k,mode){
  const g=adaptiveGate(a,k),w=(new Date(k+'T12:00:00').getDay()+6)%7,week=periodKey('week',k),previous=adaptiveWeekFacts(a,addDays(week,-7),addDays(week,-1)),now=adaptiveWeekFacts(a,week,k);
  if(!rule.active||['default-6','default-9','default-10','default-11','default-12'].includes(rule.id))return null;
@@ -303,9 +301,8 @@ function adaptiveAction(rule,a,k,mode){
  if(!rule.custom&&k>='2027-01-04'&&k<='2027-07-04'&&(mode==='A'||mode==='B')&&adaptiveMissed(a,k,rule.id)){if(n===3)t+='; сначала проверить незакрытые обязательства, выбрать один приоритет, остаток распределить без удвоения нагрузки';if(n===4)t+='; если пропущен необходимый навык, сначала повторить его на коротком упражнении'} 
  if(!rule.custom){const short={0:'Семья',1:'Здоровье',2:'Монтаж',5:'Английский',7:'Восстановление',8:'Motion Design',12:'Отношения'};if(short[n])t=short[n];}if(mode==='B'){const caps={0:10,1:10,2:60,3:40,4:10,5:10,6:5,7:5};mins=Math.min(mins,caps[n]||20)}
  if(!rule.custom&&['A','B'].includes(mode)){
-  const explicit=n===3?adaptiveAgencyOverride(a,k):'',targets=adaptiveDirectionTargets(a,adaptiveRuleDirection(rule.id));
-  if(n===3&&explicit&&k<'2027-01-04')t='ELYCE: '+adaptiveOverrideStep(explicit,w)+' — определить ближайший конкретный шаг';
-  else if(!explicit&&targets.length)t=t+'; ориентир: '+targets.join(' / ');
+  const targets=adaptiveDirectionTargets(a,adaptiveRuleDirection(rule.id));
+  if(targets.length)t=t+'; ориентир: '+targets.join(' / ');
  }
  if(mode==='C')mins=Math.min(mins,n===0?5:n===1?10:5);
  return {rule:rule.id,text:t,minutes:mins,priority:rule.priority}
@@ -444,8 +441,7 @@ function agencyReviewFocus(a,k){
 }
 const agencyReviewActions=['Сверить результаты и обязательства, решить вопрос продления','Оформить реальный кейс и ограничения, если ещё не оформлен','Уточнить следующую итерацию с клиентом','Выявить повторяющийся процесс; оптимизировать или автоматизировать только если это оправдано','Сверить загрузку и продолжить продажи при свободных ресурсах','Разобрать воронку, экономику и качество услуг','Проверить ближайшие обязательства'];
 function agencyAction(a,k,mode){
- const g=adaptiveGate(a,k),w=(new Date(k+'T12:00:00').getDay()+6)%7,override=adaptiveAgencyOverride(a,k);
- if(override)return 'ELYCE: '+adaptiveOverrideStep(override,w)+' — определить ближайший конкретный шаг';
+ const g=adaptiveGate(a,k),w=(new Date(k+'T12:00:00').getDay()+6)%7;
  if(k<strategyStart)return 'ELYCE: подготовить портфолио и базу клиентов; уточнить список оборудования';
  if(k===adaptiveJuly)return 'ELYCE: '+agencyCheckpoint;
  const q=agencyDailyQuota(k,a),quota=q?'квалифицировать '+q[0]+' бизнесов, направить '+q[1]+' персональных обращений'+(q[2]?'; ориентир по переговорам — '+q[2]+' при наличии ответов':''):'обработать открытые контакты и проверить воронку';
@@ -456,8 +452,7 @@ function agencyAction(a,k,mode){
  return 'ELYCE: '+focus+'; '+step+(previous.outreach>=5&&previous.replies===0&&w===0?'; проверить сегмент и протестировать сообщение после отсутствия ответов':'')+(mode==='B'?'; посильный следующий шаг по воронке':'; '+quota)+(agencyFallback(a,k.slice(0,7))&&w===5?'; разобрать результаты теста подходов':'');
 }
 function agencyCards(a,k,monthly){
- const m=k.slice(0,7),w=periodKey('week',k),g=adaptiveGate(a,k),q=agencyMonthQuota(a,m),override=adaptiveAgencyOverride(a,k,monthly?'month':'week');
- if(override)return override.split('\n').filter(Boolean);
+ const m=k.slice(0,7),w=periodKey('week',k),g=adaptiveGate(a,k),q=agencyMonthQuota(a,m);
  let out=[];
  if(k<strategyStart)out=monthly?['Подготовить портфолио и базу клиентов к запуску 4 января; закупка оборудования — во второй половине января по бюджету.']:['Завершить ближайший этап портфолио и квалификации базы; составить список оборудования.'];
  else if(g.agency==='pilot')out=[agencyPilotFocus(a,k),'Выполнить согласованные обязательства, публикации и аналитику; собрать обратную связь.','Продажи только при свободной загрузке. Кейс и автоматизация — после полного цикла.'];
@@ -509,7 +504,7 @@ function adaptiveUpdateCards(){for(const p of ['month','week']){const el=documen
 function adaptiveStrategy(){
  const a=adaptiveState(),f=a.facts;
  return '<section class="adaptive-section adaptive-goals"><details class="adaptive-fold"><summary>Цели 2027 и план на полгода</summary>'+adaptiveDirections.map(([id,t,y,h1,h2])=>'<div class="adaptive-direction"><strong>'+esc(t)+'</strong>'+[['year','Год',y],['h1','Полгода',h1]].map(([p,l,v])=>'<label>'+l+'<textarea data-direction="'+id+'" data-part="'+p+'" maxlength="500">'+esc(a.directions[id]?.[p]||v)+'</textarea></label>').join('')+'</div>').join('')+'</details>'+
- ['month','week'].map(p=>{const token=p+'|'+periodKey(p,date),cards=adaptiveGoalCards(a,date,p);return '<details open class="adaptive-fold"><summary>Цели '+(p==='month'?'на месяц':'на неделю')+'</summary><p class="muted">'+esc(p==='week'?adaptiveWeekLabel(date):new Intl.DateTimeFormat('ru',{month:'long',year:'numeric'}).format(new Date(date+'T12:00:00')))+'</p>'+'<div id="adaptive-cards-'+p+'">'+adaptiveCardsMarkup(cards)+'</div>'+(p==='week'&&date>='2027-01-04'?'<div class="strategy-card"><strong>Текущий этап ELYCE</strong><label>Начало оплаченного пилота<input type="date" data-fact="pilotStart" value="'+f.pilotStart+'" max="'+key()+'"></label>'+(f.pilotStart?'<label>Завершение полного месяца<input type="date" data-fact="pilotEnd" value="'+f.pilotEnd+'" max="'+key()+'"></label>':'')+'</div>':'')+'</details>'}).join('')+
+ ['month','week'].map(p=>{const cards=adaptiveGoalCards(a,date,p);return '<details open class="adaptive-fold"><summary>Цели '+(p==='month'?'на месяц':'на неделю')+'</summary><p class="muted">'+esc(p==='week'?adaptiveWeekLabel(date):new Intl.DateTimeFormat('ru',{month:'long',year:'numeric'}).format(new Date(date+'T12:00:00')))+'</p>'+'<div id="adaptive-cards-'+p+'">'+adaptiveCardsMarkup(cards)+'</div>'+(p==='week'&&date>='2027-01-04'?'<div class="strategy-card"><strong>Текущий этап ELYCE</strong><label>Начало оплаченного пилота<input type="date" data-fact="pilotStart" value="'+f.pilotStart+'" max="'+key()+'"></label>'+(f.pilotStart?'<label>Завершение полного месяца<input type="date" data-fact="pilotEnd" value="'+f.pilotEnd+'" max="'+key()+'"></label>':'')+'</div>':'')+'</details>'}).join('')+
  '<details class="adaptive-fold"><summary>Обучение битмейкингу</summary><ol>'+adaptiveMusicCurriculum.map(l=>'<li>'+esc(l[0])+'</li>').join('')+'</ol></details>'+
  '</section>'
 }
@@ -530,7 +525,6 @@ function adaptiveBind(){
  for(const x of document.querySelectorAll('[data-ar-reset]'))x.onclick=()=>{mutate(()=>{const r=a.rules[Number(x.dataset.arReset)],p=adaptiveDefaults().find(q=>q.id===r.id);if(p){r.text=p.text;r.custom=false}});if(a.modes[key()])adaptivePlan(a.modes[key()],key(),true);else render();const fold=el('adaptive-daily-rules');if(fold)fold.open=true};
  on('adaptive-add',()=>{mutate(()=>a.rules.push({id:id(),goal:'Новая цель',text:'Новое действие',minutes:30,priority:3,active:true,custom:true}));if(a.modes[key()])adaptivePlan(a.modes[key()],key(),true);else render();const fold=el('adaptive-daily-rules');if(fold)fold.open=true});
  for(const x of document.querySelectorAll('[data-direction]'))x.addEventListener('change',()=>{mutate(()=>{const d=a.directions[x.dataset.direction]||(a.directions[x.dataset.direction]={});d[x.dataset.part]=str(x.value,500)});adaptiveRefreshToday(false);adaptiveUpdateCards()});
- for(const x of document.querySelectorAll('[data-override]'))x.addEventListener('change',()=>{mutate(()=>a.overrides[x.dataset.override]=str(x.value,3500));adaptiveRefreshToday(false);adaptiveUpdateCards()});
  for(const x of document.querySelectorAll('[data-fact]'))x.addEventListener('change',()=>{const p=x.dataset.fact,v=x.type==='checkbox'?x.checked:x.value;if(p==='pilotEnd'&&v&&(!a.facts.pilotStart||v<addDays(a.facts.pilotStart,28)||v>key())||p==='pilotStart'&&v&&(!validDate(v)||v>key())||p==='moscowMove'&&v&&(v<adaptiveJuly||v>key())){notify('Дата не соответствует условиям этапа.');x.value=a.facts[p]||'';return}mutate(()=>{a.facts[p]=v;if(p==='pilotStart'){a.facts.pilotEnd='';a.facts.capacity=false}if(p==='pilotEnd')a.facts.capacity=false;if(p==='moscowDecision'&&v!=='move')a.facts.moscowMove=''});if(a.modes[key()])adaptivePlan(a.modes[key()],key(),true);else render()});
  adaptiveDialog()
 }
@@ -840,7 +834,7 @@ function syncOtherTab(){
 }
 let booting=false;
 function recoveryChoice(raw,copies,legacy){const current=parseSnapshot(raw);if(current)return {data:normalize(current),source:'current'};const candidate=firstValidSnapshot(copies);if(candidate)return {data:normalize(candidate),source:'backup'};if(legacy&&typeof legacy==='object')return {data:migrate(legacy),source:'legacy'};return {data:normalize(fresh()),source:'empty'}}
-async function boot(){if(booting)return;booting=true;const screen=$('#recovery-screen'),message=$('#recovery-message'),retry=$('#recovery-retry');const initial=rawStorage();let choice;if(parseSnapshot(initial)){choice=recoveryChoice(initial,[],null)}else{screen.hidden=false;retry.hidden=true;message.textContent='Проверяем локальные копии…';let timer;try{const copies=await Promise.race([listBackups(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),8000)})]);choice=recoveryChoice(rawStorage(),copies,old)}catch{const current=rawStorage();if(parseSnapshot(current))choice=recoveryChoice(current,[],null);else if(initial===null&&typeof indexedDB==='undefined')choice=recoveryChoice(null,[],old);else{message.textContent='Не удалось проверить сохранённые записи. Чтобы не потерять историю, попробуй открыть их ещё раз.';retry.hidden=false;booting=false;return}}finally{clearTimeout(timer)}}const latest=rawStorage();if(latest!==initial&&parseSnapshot(latest))choice=recoveryChoice(latest,[],null);knownRaw=latest;storageConflict=false;S=choice.data;readDrafts();screen.hidden=true;booting=false;if(choice.source!=='empty')save();if(pinConfig()){lockScreen();return}$('#content').hidden=false;const a=adaptiveState();if(a.plannerRevision<2){a.plannerRevision=2;if(a.modes[key()])adaptivePlan(a.modes[key()],key(),true,false);else if(choice.source!=='empty')save(true)}render()}
+async function boot(){if(booting)return;booting=true;const screen=$('#recovery-screen'),message=$('#recovery-message'),retry=$('#recovery-retry');const initial=rawStorage();let choice;if(parseSnapshot(initial)){choice=recoveryChoice(initial,[],null)}else{screen.hidden=false;retry.hidden=true;message.textContent='Проверяем локальные копии…';let timer;try{const copies=await Promise.race([listBackups(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),8000)})]);choice=recoveryChoice(rawStorage(),copies,old)}catch{const current=rawStorage();if(parseSnapshot(current))choice=recoveryChoice(current,[],null);else if(initial===null&&typeof indexedDB==='undefined')choice=recoveryChoice(null,[],old);else{message.textContent='Не удалось проверить сохранённые записи. Чтобы не потерять историю, попробуй открыть их ещё раз.';retry.hidden=false;booting=false;return}}finally{clearTimeout(timer)}}const latest=rawStorage();if(latest!==initial&&parseSnapshot(latest))choice=recoveryChoice(latest,[],null);knownRaw=latest;storageConflict=false;S=choice.data;readDrafts();screen.hidden=true;booting=false;if(choice.source!=='empty')save();if(pinConfig()){lockScreen();return}$('#content').hidden=false;const a=adaptiveState();if(a.plannerRevision<3){a.plannerRevision=3;if(a.modes[key()])adaptivePlan(a.modes[key()],key(),true,false);else if(choice.source!=='empty')save(true)}render()}
 $('#recovery-retry')?.addEventListener('click',()=>boot());
 boot();
 window.addEventListener('storage',e=>{if(!booting&&e.key===KEY)syncOtherTab();if(!booting&&e.key===LOCKKEY&&e.newValue&&!locked)lockScreen()});
